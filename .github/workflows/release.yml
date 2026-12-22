@@ -11,7 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        # Linux cross-compiles both Linux and Windows builds; macOS builds the universal app.
+        os: [ubuntu-24.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +41,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ runner.os }}
-          path: dist/*
+          path: |
+            dist/EasyDownload-*.tar.gz
+            dist/EasyDownload-*.zip
 
   release:
     needs: build
@@ -53,6 +56,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum EasyDownload-* > SHA256SUMS
 
       - uses: softprops/action-gh-release@v2
         with:
