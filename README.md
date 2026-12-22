@@ -14,7 +14,7 @@ This test build supports HTTP and HTTPS downloads on Linux, Windows and macOS.
 - Global speed limiter
 - Queue with configurable concurrency
 - Native folder picker, `xdg-open` integration
-- Dark desktop UI with live progress, speed and ETA
+- Minimal black-and-white desktop UI with live progress, speed and ETA
 
 ## Requirements
 
