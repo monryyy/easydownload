@@ -5,6 +5,8 @@ import {config} from '../models';
 
 export function AddDownload(arg1:string,arg2:string,arg3:string):Promise<model.Download>;
 
+export function AddDownloadWithOptions(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:boolean):Promise<model.Download>;
+
 export function CancelDownload(arg1:string):Promise<void>;
 
 export function GetConfig():Promise<config.Config>;

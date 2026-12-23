@@ -35,6 +35,7 @@ type Download struct {
 	ID         string    `json:"id"`
 	URL        string    `json:"url"`
 	Name       string    `json:"name"`
+	DestDir    string    `json:"destDir,omitempty"`
 	FinalPath  string    `json:"finalPath"`
 	PartPath   string    `json:"partPath"`
 	TotalSize  int64     `json:"totalSize"`

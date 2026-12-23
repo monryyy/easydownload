@@ -294,6 +294,107 @@ func TestPauseAndResume(t *testing.T) {
 	}
 }
 
+func TestAddWithOptionsDestinationAndName(t *testing.T) {
+	payload := []byte("custom destination payload")
+	srv := rangeServer(payload)
+	defer srv.Close()
+
+	cfg := testConfig(t)
+	e := newTestEngine(t, cfg)
+	destDir := filepath.Join(t.TempDir(), "nested", "dest")
+	d, err := e.AddWithOptions(srv.URL, nil, AddOptions{DestDir: destDir, Name: "custom-name.bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := waitStatus(t, e, d.ID, StatusCompleted)
+	wantPath := filepath.Join(destDir, "custom-name.bin")
+	if done.FinalPath != wantPath {
+		t.Fatalf("final path = %q, want %q", done.FinalPath, wantPath)
+	}
+	if done.DestDir != destDir {
+		t.Fatalf("dest dir = %q, want %q", done.DestDir, destDir)
+	}
+	got, err := os.ReadFile(wantPath)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("content mismatch at custom destination: %v", err)
+	}
+}
+
+func TestAddWithOptionsStartPaused(t *testing.T) {
+	payload := bytes.Repeat([]byte("paused-start"), 1000)
+	srv := rangeServer(payload)
+	defer srv.Close()
+
+	cfg := testConfig(t)
+	e := newTestEngine(t, cfg)
+	d, err := e.AddWithOptions(srv.URL, nil, AddOptions{StartPaused: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Status != StatusPaused {
+		t.Fatalf("status = %q, want paused", d.Status)
+	}
+	time.Sleep(150 * time.Millisecond)
+	list := e.List()
+	if len(list) != 1 || list[0].Status != StatusPaused {
+		t.Fatalf("paused download started unexpectedly: %+v", list)
+	}
+	if entries, err := os.ReadDir(cfg.DownloadDir); err != nil || len(entries) != 0 {
+		t.Fatalf("expected no files for a paused download, got %d (err %v)", len(entries), err)
+	}
+
+	if err := e.Resume(d.ID); err != nil {
+		t.Fatal(err)
+	}
+	done := waitStatus(t, e, d.ID, StatusCompleted)
+	got, err := os.ReadFile(done.FinalPath)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("resumed paused download mismatch: %v", err)
+	}
+}
+
+func TestRemoveActiveDownloadDoesNotResurrect(t *testing.T) {
+	started := make(chan struct{})
+	var once sync.Once
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Accept-Ranges", "bytes")
+		w.Header().Set("Content-Disposition", `attachment; filename="slow.bin"`)
+		if r.Method == http.MethodHead {
+			w.Header().Set("Content-Length", "1048576")
+			return
+		}
+		once.Do(func() { close(started) })
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	cfg := testConfig(t)
+	e := newTestEngine(t, cfg)
+	d, err := e.Add(srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("download did not start")
+	}
+
+	if err := e.Remove(d.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.List(); len(got) != 0 {
+		t.Fatalf("download still listed after remove: %+v", got)
+	}
+	// Give the canceled worker time to finish and attempt any late persistence.
+	time.Sleep(250 * time.Millisecond)
+
+	reloaded := newTestEngine(t, cfg)
+	if got := reloaded.List(); len(got) != 0 {
+		t.Fatalf("removed download was resurrected after restart: %+v", got)
+	}
+}
+
 type eventRecorder struct {
 	mu       sync.Mutex
 	counts   map[string]int
