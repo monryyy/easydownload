@@ -34,6 +34,7 @@ type downloadState struct {
 	mu         sync.Mutex
 	cancel     context.CancelFunc
 	generation uint64 // increments each time a run is scheduled
+	removed    bool   // set when the record is being removed from history
 }
 
 // Engine coordinates downloads.
@@ -174,8 +175,21 @@ func (e *Engine) restore() error {
 	return nil
 }
 
+// AddOptions carries optional per-download overrides from the UI.
+type AddOptions struct {
+	DestDir     string
+	Name        string
+	StartPaused bool
+}
+
 // Add queues a new download.
 func (e *Engine) Add(rawURL string, checksum *Checksum) (Download, error) {
+	return e.AddWithOptions(rawURL, checksum, AddOptions{})
+}
+
+// AddWithOptions queues a new download with optional destination, filename and
+// paused-start overrides.
+func (e *Engine) AddWithOptions(rawURL string, checksum *Checksum, opts AddOptions) (Download, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return Download{}, errors.New("please enter a valid http(s) URL")
@@ -184,10 +198,16 @@ func (e *Engine) Add(rawURL string, checksum *Checksum) (Download, error) {
 		return Download{}, errors.New("only http and https URLs are supported")
 	}
 	now := time.Now()
+	status := StatusQueued
+	if opts.StartPaused {
+		status = StatusPaused
+	}
 	d := &Download{
 		ID:        uuid.NewString(),
 		URL:       rawURL,
-		Status:    StatusQueued,
+		Name:      sanitizeFilename(opts.Name),
+		DestDir:   strings.TrimSpace(opts.DestDir),
+		Status:    status,
 		CreatedAt: now,
 		UpdatedAt: now,
 		Checksum:  checksum,
@@ -200,9 +220,13 @@ func (e *Engine) Add(rawURL string, checksum *Checksum) (Download, error) {
 	e.order = append(e.order, d.ID)
 	e.mu.Unlock()
 
-	e.emitState(d.Clone())
-	e.schedule()
-	return d.Clone(), nil
+	// Clone before scheduling so the worker cannot mutate fields while we copy.
+	snap := d.Clone()
+	e.emitState(snap)
+	if !opts.StartPaused {
+		e.schedule()
+	}
+	return snap, nil
 }
 
 // List returns a snapshot of all downloads, newest first.
@@ -320,7 +344,13 @@ func (e *Engine) Remove(id string, deleteFile bool) error {
 	if ds == nil {
 		return nil
 	}
+	ds.mu.Lock()
+	ds.removed = true
+	ds.mu.Unlock()
 	if err := e.Cancel(id); err != nil {
+		ds.mu.Lock()
+		ds.removed = false
+		ds.mu.Unlock()
 		return err
 	}
 	ds.mu.Lock()
@@ -457,6 +487,12 @@ func (e *Engine) finish(ds *downloadState, gen uint64, err error) {
 		e.schedule()
 		return
 	}
+	if ds.removed {
+		// The record was deleted from history; never persist or re-emit it.
+		ds.mu.Unlock()
+		e.schedule()
+		return
+	}
 	status := ds.Status
 	partPath := ds.PartPath
 	ds.UpdatedAt = time.Now()
@@ -497,6 +533,7 @@ func (e *Engine) attemptDownload(ctx context.Context, ds *downloadState, cfg con
 	checksum := ds.Checksum
 	name := ds.Name
 	downloaded := ds.Downloaded
+	destDir := ds.DestDir
 	ds.mu.Unlock()
 
 	if probed {
@@ -535,7 +572,14 @@ func (e *Engine) attemptDownload(ctx context.Context, ds *downloadState, cfg con
 		if safeName == "" {
 			safeName = "download"
 		}
-		finalPath = filepath.Join(cfg.DownloadDir, safeName)
+		dir := cfg.DownloadDir
+		if destDir != "" {
+			dir = destDir
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		finalPath = filepath.Join(dir, safeName)
 		if _, statErr := os.Stat(finalPath); statErr == nil {
 			ext := filepath.Ext(finalPath)
 			base := strings.TrimSuffix(finalPath, ext)

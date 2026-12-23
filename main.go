@@ -16,14 +16,14 @@ func main() {
 
 	err := wails.Run(&options.App{
 		Title:     "EasyDownload",
-		Width:     1100,
-		Height:    720,
-		MinWidth:  820,
-		MinHeight: 560,
+		Width:     1280,
+		Height:    800,
+		MinWidth:  900,
+		MinHeight: 600,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 0, G: 0, B: 0, A: 1},
+		BackgroundColour: &options.RGBA{R: 11, G: 11, B: 11, A: 1},
 		OnStartup:        app.startup,
 		Bind: []interface{}{
 			app,

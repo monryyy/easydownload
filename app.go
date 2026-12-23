@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 
 	"EasyDownload/internal/config"
 	"EasyDownload/internal/engine"
@@ -75,6 +76,19 @@ func (a *App) AddDownload(url string, checksumAlgo string, checksumHex string) (
 		return engine.Download{}, err
 	}
 	return a.engine.Add(url, normalizeChecksum(checksumAlgo, checksumHex))
+}
+
+// AddDownloadWithOptions queues a new URL with optional destination, filename
+// and paused-start overrides.
+func (a *App) AddDownloadWithOptions(url string, checksumAlgo string, checksumHex string, destDir string, name string, startPaused bool) (engine.Download, error) {
+	if err := a.ready(); err != nil {
+		return engine.Download{}, err
+	}
+	return a.engine.AddWithOptions(url, normalizeChecksum(checksumAlgo, checksumHex), engine.AddOptions{
+		DestDir:     destDir,
+		Name:        name,
+		StartPaused: startPaused,
+	})
 }
 
 // ListDownloads returns all downloads, newest first.
@@ -152,7 +166,15 @@ func (a *App) OpenPath(path string) error {
 	if path == "" {
 		return errors.New("empty path")
 	}
-	cmd := exec.Command("xdg-open", path)
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", path)
+	case "windows":
+		cmd = exec.Command("cmd", "/c", "start", "", path)
+	default:
+		cmd = exec.Command("xdg-open", path)
+	}
 	return cmd.Start()
 }
 

@@ -13,8 +13,9 @@ This test build supports HTTP and HTTPS downloads on Linux, Windows and macOS.
 - Optional SHA-256 / SHA-1 / MD5 verification
 - Global speed limiter
 - Queue with configurable concurrency
-- Native folder picker, `xdg-open` integration
-- Minimal black-and-white desktop UI with live progress, speed and ETA
+- Optional per-download destination folder, custom filename, or start paused
+- Native folder picker and open/reveal in the system file manager
+- Dark desktop UI with live progress, speed, ETA, search, filters and sorting
 
 ## Requirements
 

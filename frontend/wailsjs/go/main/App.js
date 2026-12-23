@@ -6,6 +6,10 @@ export function AddDownload(arg1, arg2, arg3) {
   return window['go']['main']['App']['AddDownload'](arg1, arg2, arg3);
 }
 
+export function AddDownloadWithOptions(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['AddDownloadWithOptions'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
 export function CancelDownload(arg1) {
   return window['go']['main']['App']['CancelDownload'](arg1);
 }

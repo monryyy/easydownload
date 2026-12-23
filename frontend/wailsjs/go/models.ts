@@ -73,6 +73,7 @@ export namespace model {
 	    id: string;
 	    url: string;
 	    name: string;
+	    destDir: string;
 	    finalPath: string;
 	    partPath: string;
 	    totalSize: number;
@@ -99,6 +100,7 @@ export namespace model {
 	        this.id = source["id"];
 	        this.url = source["url"];
 	        this.name = source["name"];
+	        this.destDir = source["destDir"];
 	        this.finalPath = source["finalPath"];
 	        this.partPath = source["partPath"];
 	        this.totalSize = source["totalSize"];
