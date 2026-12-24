@@ -1,7 +1,6 @@
 # EasyDownload
 
-A small desktop download manager written in Go with a vanilla JavaScript UI,
-built with [Wails v2](https://wails.io/).
+A small desktop download manager
 
 This test build supports HTTP and HTTPS downloads on Linux, Windows and macOS.
 
@@ -136,7 +135,8 @@ frontend/           vanilla JS/CSS UI
 The Go engine emits `download:state`, `download:progress`, `download:complete`
 and `download:error` events to the frontend over the Wails event bus.
 
-## Not included in this test build
+## Future plans
 
-BitTorrent/magnet, FTP/SFTP, mirrors, per-download speed limits, scheduling,
-browser integration.
+- Add torrent/magnet support
+- Add a per-download speed limit
+- Scheduling
